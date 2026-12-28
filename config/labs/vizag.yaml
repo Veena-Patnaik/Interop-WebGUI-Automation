@@ -1,0 +1,79 @@
+# Lab profile: Vizag interop rig
+# Every value here may be overridden by a CLI flag or an ISANITY_* env var.
+lab:
+  name: vizag-245
+  manager: 192.168.245.117
+  manager_resource: "1.1"      # the LANforge manager's own resource id
+  rest_port: 8080              # LANforge REST (read-only verification)
+  webgui_port: 5454            # Interop WebGUI (Django, needs login)
+  timeout_s: 15
+
+upstream:
+  mode: auto                   # auto | explicit
+  port: null                   # e.g. "1.1.eth3" when mode is explicit
+  auto:
+    exclude_management: true   # ignore the interface we connect to
+    min_stations: 1            # refuse to guess with nothing associated
+
+network:
+  ssid: ASUS_70_GT6
+  security: wpa2-personal      # open | owe | wpa-personal | wpa2-personal |
+                               # wpa2-wpa3-personal | wpa3-personal | *-enterprise
+  password: "!secret wifi_password"
+  # Row 14 switches between two SSIDs. Set this to a second SSID the DUT is
+  # broadcasting; leave null and row 14 reports BLOCKED rather than guessing.
+  alt_ssid: null
+  alt_password: null
+  eap: {}                      # enterprise only: method, identity, ca_cert, ...
+  extras: {}                   # 802.11w, bss_transition, power_save, ...
+
+devices:
+  include_os: [android, windows, linux, mac]   # iOS deliberately out of scope
+  exclude_resource_ids: []
+  exclude_names: []
+
+criteria:
+  connect_timeout_s: 120
+  reboot_timeout_s: 300
+  app_start_timeout_s: 90      # app restart + re-association
+  app_stop_timeout_s: 90       # the manager's own check-in timeout
+                               # is what makes a stopped device go
+                               # phantom; it is not instant
+  poll_interval_s: 5
+  invalid_ip_prefixes: ["0.0.0.0", "169.254."]
+
+# Rows 29-32. These hand a job to the WebGUI scheduler. The manager's licence
+# state is recorded but does NOT block: this rig reports check_ip flag=false
+# and runs scheduler tests regardless. A busy scheduler does block, because
+# submitting onto a running test corrupts both.
+performance:
+  enabled: true
+  duration_min: 1              # per test; row 31 forces 5 per the tracker text
+  mixed_duration_min: 5
+  overhead_s: 300              # grace on top of the test's own duration
+  poll_interval_s: 10
+  video:                       # row 30
+    url: "http://samples.mplayerhq.hu/video.mp4"
+    source: "1"                # 1 Dash | 2 Smooth | 3 HLS | 4 Progressive | 5 RTSP
+    quality: "2"               # 0 4K | 1 8K | 2 1080p | 3 720p | 4 360p
+    timeout_s: 60
+    request_rate: 1
+  youtube:                     # row 32
+    url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+    resolution: auto           # auto | 144p ... 2160p
+    mode: once
+  mixed:                       # row 31
+    traffic_type: lf_tcp
+    direction: mt_download
+    rate_mbps: 10
+    qos_tos: "BK,BE,VI,VO"
+    ftp_size_mb: 10
+    http_size_mb: 10
+    mc_rate_mbps: 1
+    ping_interval_s: 1
+    ping_target: null          # defaults to the upstream when null
+
+run:
+  build: null                  # set with --build
+  artifacts_dir: artifacts
+  tracker_xlsx: "Release 5.5.4 Testing.xlsx"

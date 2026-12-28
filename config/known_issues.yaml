@@ -1,0 +1,16 @@
+# Rows that are already failing against an open Jira.
+#
+# A row listed here is reported XFAIL instead of FAIL, so a known defect does
+# not keep the whole suite red -- but it is still printed, still counted, and
+# still carries its ticket. If it starts passing it is reported XPASS so the
+# ticket gets closed rather than quietly forgotten.
+#
+# Remove an entry the moment its Jira is fixed. Leaving stale entries here is
+# how a real regression gets hidden.
+rows:
+  28:
+    jira: WC-2086
+    reason: >-
+      'Forget all networks' and 'clear wifi profiles' behave differently on
+      Android; saved profiles are not fully cleared.
+    checks: null        # null = any failing checkpoint in the row counts

@@ -1,0 +1,9 @@
+{
+  "rows": {
+    "28": {
+      "jira": "WC-2086",
+      "reason": "'Forget all networks' and 'clear wifi profiles' behave differently on Android; saved profiles are not fully cleared.",
+      "checks": null
+    }
+  }
+}

@@ -1,0 +1,26 @@
+# Lab profile: the larger rig described in Interop_Test_Procedures.md (18 Nov).
+# Kept so the suite can target either lab with --lab main.
+lab:
+  name: main-10.6
+  manager: 192.168.10.6
+  manager_resource: "1.1"
+  rest_port: 8080
+  webgui_port: 5454
+
+upstream:
+  mode: auto
+  port: null                   # was eth2 (192.168.215.192) in November
+
+network:
+  ssid: NETGEAR_wpa2
+  security: wpa2-personal
+  password: "!secret wifi_password_main"
+
+devices:
+  include_os: [android, windows, linux, mac]
+  exclude_resource_ids: ["1.125"]     # excluded by the test plan
+  exclude_names: ["Samsungs26"]       # known never to update
+
+criteria:
+  connect_timeout_s: 120
+  reboot_timeout_s: 300

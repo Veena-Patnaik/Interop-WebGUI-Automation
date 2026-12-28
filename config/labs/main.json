@@ -1,0 +1,36 @@
+{
+  "lab": {
+    "name": "main-10.6",
+    "manager": "192.168.10.6",
+    "manager_resource": "1.1",
+    "rest_port": 8080,
+    "webgui_port": 5454
+  },
+  "upstream": {
+    "mode": "auto",
+    "port": null
+  },
+  "network": {
+    "ssid": "NETGEAR_wpa2",
+    "security": "wpa2-personal",
+    "password": "!secret wifi_password_main"
+  },
+  "devices": {
+    "include_os": [
+      "android",
+      "windows",
+      "linux",
+      "mac"
+    ],
+    "exclude_resource_ids": [
+      "1.125"
+    ],
+    "exclude_names": [
+      "Samsungs26"
+    ]
+  },
+  "criteria": {
+    "connect_timeout_s": 120,
+    "reboot_timeout_s": 300
+  }
+}

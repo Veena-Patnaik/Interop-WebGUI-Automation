@@ -1,0 +1,83 @@
+{
+  "lab": {
+    "name": "vizag-245",
+    "manager": "192.168.245.117",
+    "manager_resource": "1.1",
+    "rest_port": 8080,
+    "webgui_port": 5454,
+    "timeout_s": 15
+  },
+  "upstream": {
+    "mode": "auto",
+    "port": null,
+    "auto": {
+      "exclude_management": true,
+      "min_stations": 1
+    }
+  },
+  "network": {
+    "ssid": "ASUS_70_GT6",
+    "security": "wpa2-personal",
+    "password": "!secret wifi_password",
+    "alt_ssid": null,
+    "alt_password": null,
+    "eap": {},
+    "extras": {}
+  },
+  "devices": {
+    "include_os": [
+      "android",
+      "windows",
+      "linux",
+      "mac"
+    ],
+    "exclude_resource_ids": [],
+    "exclude_names": []
+  },
+  "criteria": {
+    "connect_timeout_s": 120,
+    "reboot_timeout_s": 300,
+    "app_start_timeout_s": 90,
+    "app_stop_timeout_s": 90,
+    "poll_interval_s": 5,
+    "invalid_ip_prefixes": [
+      "0.0.0.0",
+      "169.254."
+    ]
+  },
+  "performance": {
+    "enabled": true,
+    "duration_min": 1,
+    "mixed_duration_min": 5,
+    "overhead_s": 300,
+    "poll_interval_s": 10,
+    "video": {
+      "url": "http://samples.mplayerhq.hu/video.mp4",
+      "source": "1",
+      "quality": "2",
+      "timeout_s": 60,
+      "request_rate": 1
+    },
+    "youtube": {
+      "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+      "resolution": "auto",
+      "mode": "once"
+    },
+    "mixed": {
+      "traffic_type": "lf_tcp",
+      "direction": "mt_download",
+      "rate_mbps": 10,
+      "qos_tos": "BK,BE,VI,VO",
+      "ftp_size_mb": 10,
+      "http_size_mb": 10,
+      "mc_rate_mbps": 1,
+      "ping_interval_s": 1,
+      "ping_target": null
+    }
+  },
+  "run": {
+    "build": null,
+    "artifacts_dir": "artifacts",
+    "tracker_xlsx": "Release 5.5.4 Testing.xlsx"
+  }
+}
