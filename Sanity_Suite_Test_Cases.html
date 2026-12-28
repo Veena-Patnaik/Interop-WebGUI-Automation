@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interop Sanity Suite: Test Flow and Pass/Fail Checks</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; margin: 0; background: #f4f6f8; color: #1d2733; }
+  header { background: #1f3a5f; color: #fff; padding: 20px 32px; }
+  header h1 { margin: 0 0 4px; font-size: 22px; }
+  header p { margin: 0; opacity: .85; font-size: 14px; }
+  main { max-width: 1000px; margin: 22px auto; padding: 0 16px 40px; }
+  .panel { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 14px 18px; margin-bottom: 16px; }
+  .panel h2 { font-size: 15px; margin: 0 0 8px; color: #1f3a5f; }
+  ul.rules { margin: 4px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
+  .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; font-size: 13px; line-height: 1.45; }
+  .pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; color: #fff; white-space: nowrap; }
+  .pill.pass { background: #2e7d32; }
+  .pill.warn { background: #b26a00; }
+  .pill.fail { background: #c62828; }
+  .pill.skip { background: #9e9e9e; }
+  .toolbar { text-align: right; margin: 0 0 8px; }
+  .toolbar button { font-size: 13px; padding: 5px 10px; margin-left: 6px; cursor: pointer; }
+  .flow { position: relative; }
+  details.step { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin: 0 0 10px 0; border-left: 5px solid #1f3a5f; }
+  details.step.skip { border-left-color: #9e9e9e; }
+  details.step.optional { border-left-style: dashed; }
+  details.step > summary { cursor: pointer; list-style: none; padding: 11px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  details.step > summary::-webkit-details-marker { display: none; }
+  details.step > summary::before { content: "\25B8"; color: #6b7a8c; font-size: 12px; width: 10px; }
+  details.step[open] > summary::before { content: "\25BE"; }
+  .num { font-size: 12px; color: #6b7a8c; min-width: 26px; }
+  .sid { font-family: Consolas, monospace; font-weight: 700; font-size: 14px; color: #1f3a5f; }
+  .stitle { font-weight: 600; font-size: 15px; }
+  .tag { display: inline-block; font-size: 11px; background: #e3eaf3; color: #1f3a5f; border-radius: 4px; padding: 1px 6px; }
+  .tag.grey { background: #eceff1; color: #546e7a; }
+  .line { flex-basis: 100%; font-size: 13px; color: #3c4858; padding-left: 36px; }
+  .body { padding: 4px 16px 14px 46px; border-top: 1px solid #eef1f5; }
+  dl { display: grid; grid-template-columns: 150px 1fr; gap: 8px 14px; margin: 10px 0 0; font-size: 13.5px; line-height: 1.5; }
+  dt { font-weight: 600; color: #1f3a5f; }
+  dd { margin: 0; }
+  dd ul { margin: 0; padding-left: 18px; }
+  code { background: #f0f2f5; padding: 1px 4px; border-radius: 3px; font-size: 12px; }
+  .section-label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6b7a8c; margin: 18px 4px 6px; }
+  @media (max-width: 720px) { dl { grid-template-columns: 1fr; } .body { padding-left: 14px; } .line { padding-left: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Interop Sanity Suite: Test Flow and Pass/Fail Checks</h1>
+  <p>The order the suite runs, how each step is run, and how pass or fail is decided. Results are kept in the run folders, not here.</p>
+</header>
+<main>
+
+<div class="toolbar">
+  <button onclick="document.querySelectorAll('details').forEach(d=>d.open=true)">Expand all</button>
+  <button onclick="document.querySelectorAll('details').forEach(d=>d.open=false)">Collapse all</button>
+</div>
+
+<section class="panel">
+  <h2>How a step is judged</h2>
+  <div class="legend">
+    <div><span class="pill pass">PASS</span> Every device meets the step's pass check inside its time window.</div>
+    <div><span class="pill warn">PARTIAL</span> The step ran, but some devices did not meet the check.</div>
+    <div><span class="pill fail">FAIL</span> The pass check is not met, or devices did not recover in the required window.</div>
+    <div><span class="pill skip">SKIPPED</span> Excluded from the current lab scope. Not counted.</div>
+  </div>
+  <ul class="rules">
+    <li><b>Default pass check:</b> the device associates to the SSID, gets a valid IPv4 address and shows Active within 120 s (up to 7 min after a reboot, see CTL-06). A step's own pass check takes priority.</li>
+    <li><b>Ask at run start:</b> the target LANforge build for the upgrade cases, and whether iOS cases and the upgrade cases are in scope. Never assume 5.5.4.</li>
+    <li><b>Before each step:</b> confirm the AP broadcasts the SSID with WPA2-PSK, confirm the cards show Active, note devices already Down or Offline (recorded, not counted as failures), apply exclusions, and capture a baseline from the dashboard, <code>/port/1/all/all</code> and <code>/resource/1/all</code>.</li>
+    <li><b>Device-side check for Wi-Fi steps:</b> the SSID and IP shown in the WebGUI and the LANforge Port Manager must match what the device itself reports (screen mirroring or VNC on laptops, <code>adb</code> on Android). Any mismatch is recorded as a finding.</li>
+    <li><b>Disconnects the step causes itself</b> (CTL-07, CTL-08, CTL-09, CTL-06) are expected. They fail the step only if the device does not recover as the step requires.</li>
+    <li><b>Stuck step:</b> wait 5 min, record the full reason, and continue with the next step.</li>
+    <li><b>Evidence per step:</b> before and after screenshots, LANforge logs with the passphrase hidden, port and resource JSON, and a per-device table (resource ID, OS, state, SSID, IP, time to Active).</li>
+    <li><b>Exclusions:</b> resource 1.125 is excluded by default. iOS devices are excluded by default and only run in the iOS steps (CFG-02, CTL-03, CTL-05) when the user puts them in scope. iOS is always excluded from CFG-06 and PERF-03. CTL-06 (reboot) always runs last.</li>
+  </ul>
+</section>
+
+<section class="flow">
+
+  <div class="section-label">Start</div>
+
+  <details class="step">
+    <summary>
+      <span class="num">0</span><span class="sid">PRE</span><span class="stitle">Preflight and baseline</span>
+      <span class="tag grey">before any step</span>
+      <span class="line">Confirm the lab is ready, ask the run-start questions, then capture the baseline.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Check that the LANforge manager and the Interop WebGUI (:5454) answer, and that the manager has a default route. Confirm the SSID is broadcast with WPA2-PSK and that the upstream port is up. Ask: the target build for the upgrade cases, and whether iOS and upgrade cases are in scope. Apply exclusions. Record the manager's current build date. Capture the baseline from the dashboard, <code>/port/1/all/all</code> and <code>/resource/1/all</code>. Note devices already Down or Offline.</dd>
+      <dt>Pass check</dt><dd>Not a pass or fail step. The baseline and the run-start answers must be recorded before the first step. Devices already down are recorded and not counted as failures.</dd>
+    </dl></div>
+  </details>
+
+  <div class="section-label">Upgrade</div>
+
+  <details class="step optional">
+    <summary>
+      <span class="num">1</span><span class="sid">UP-00</span><span class="stitle">Manager upgrade</span>
+      <span class="tag grey">only when the manager is in scope</span>
+      <span class="line">Upgrade the LANforge manager to the target build, from Resource Manager.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Done only through the LANforge Manager, from Resource Manager. Do not run the installer over SSH. Record the manager build date before the upgrade, run the upgrade, then record the build date again. After the upgrade confirm the LANforge services answer on ports 4001, 4002 and 8080.</dd>
+      <dt>Pass check</dt><dd>The build date after the upgrade is newer than the build date before, and the LANforge ports answer. If it fails, collect the manager log files and record the failure with the before and after build dates.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">2</span><span class="sid">UP-01</span><span class="stitle">Upgrade Android</span>
+      <span class="line">Install the target interop app on all Android devices.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Interop tab: select all Android devices, then Batch Modify &gt; Advanced Settings &gt; Install the target interop APK confirmed at run start (<code>interop-&lt;build&gt;.apk</code>). Confirm the selection before clicking Install.</dd>
+      <dt>Pass check</dt><dd>The install completes on every device and all cards return to Active.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">3</span><span class="sid">UP-02</span><span class="stitle">Upgrade Windows</span>
+      <span class="line">Upgrade the LANforge client on the Windows laptops.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Resource Manager: note each device's build date. Select the Windows devices, set the LANforge version to the target build confirmed at run start, click Upgrade Resources. Compare the build dates afterwards.</dd>
+      <dt>Expected build date</dt><dd>If UP-00 is in this run, the manager's build date after UP-00. If UP-00 is not in this run, the manager's current build date (recorded in PRE). Do not use a fixed date.</dd>
+      <dt>Pass check</dt><dd>Every device's build date equals the expected build date, and every device comes back up.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">4</span><span class="sid">UP-03</span><span class="stitle">Upgrade Linux</span>
+      <span class="line">Same steps as UP-02, for the Linux devices.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Same as UP-02, for the Linux devices.</dd>
+      <dt>Expected build date</dt><dd>Same as UP-02.</dd>
+      <dt>Pass check</dt><dd>Same as UP-02.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">5</span><span class="sid">UP-04</span><span class="stitle">Upgrade Mac</span>
+      <span class="line">Same steps as UP-02, for the Mac devices.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Same as UP-02, for the Mac devices.</dd>
+      <dt>Expected build date</dt><dd>Same as UP-02.</dd>
+      <dt>Pass check</dt><dd>Same as UP-02. If a Mac is already on the expected build, the build date cannot show an upgrade. Check the client version as well, and watch for the device restarting.</dd>
+    </dl></div>
+  </details>
+
+  <div class="section-label">Wi-Fi configuration</div>
+
+  <details class="step">
+    <summary>
+      <span class="num">6</span><span class="sid">CFG-01</span><span class="stitle">WPA2 configuration, Android</span>
+      <span class="line">Point all Android devices at the test SSID.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>WebGUI: filter to Android, select all, wrench &gt; Configure Wi-Fi. Enter the SSID, encryption <code>psk2</code> and the password, then click Connect. Watch for up to 2 min. Check the SSID and IP in the WebGUI and the Port Manager against <code>dumpsys wifi</code> over adb on each phone.</dd>
+      <dt>Pass check</dt><dd>Every selected device associates to the SSID, gets an IPv4 address and shows Active within 120 s. WebGUI and Port Manager show the same SSID and IP the device reports.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step skip">
+    <summary>
+      <span class="num">7</span><span class="sid">CFG-02</span><span class="stitle">WPA2 configuration, iOS</span>
+      <span class="tag grey">iOS, only when in scope</span>
+      <span class="line">Configure all iOS devices from the Interop tab in one batch.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>At the start of this step, ask only for the required details: SSID, password and encryption type. Then, in the LANforge GUI Interop tab, select all available iOS devices, click Batch Modify and enter: Upstream IP = LANforge Manager IP; App enable Wi-Fi = ON; Wi-Fi connection method = best effort; SSID; password; encryption type as specified. Click Apply. Check the status in the Interop tab. There is no screen mirroring for iOS.</dd>
+      <dt>Pass check</dt><dd>Same as CFG-01, judged from the Interop tab and Resource Manager. The device-side check is not possible for iOS and is noted as such.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">8</span><span class="sid">CFG-03</span><span class="stitle">WPA2 configuration, Windows</span>
+      <span class="line">Same as CFG-01, for the Windows laptops.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Same as CFG-01, filtered to Windows. Confirm the SSID and IP on each laptop through screen mirroring or VNC, and compare them with the WebGUI and Port Manager.</dd>
+      <dt>Pass check</dt><dd>Same as CFG-01. The SSID and IP shown on the laptop match the WebGUI and Port Manager.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">9</span><span class="sid">CFG-04</span><span class="stitle">WPA2 configuration, Linux</span>
+      <span class="line">Same as CFG-01, for the Linux devices.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Same as CFG-01, filtered to Linux. Confirm the SSID and IP on each laptop through screen mirroring or VNC, and compare them with the WebGUI and Port Manager.</dd>
+      <dt>Pass check</dt><dd>Same as CFG-01. The SSID and IP shown on the laptop match the WebGUI and Port Manager.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">10</span><span class="sid">CFG-05</span><span class="stitle">WPA2 configuration, Mac</span>
+      <span class="line">Same as CFG-01, for the Mac devices.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Same as CFG-01, filtered to Mac. Confirm the SSID and IP on each Mac through screen mirroring or VNC, and compare them with the WebGUI and Port Manager.</dd>
+      <dt>Pass check</dt><dd>Same as CFG-01. The SSID and IP shown on the Mac match the WebGUI and Port Manager.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">11</span><span class="sid">CFG-06</span><span class="stitle">WPA2 configuration, all OSes at once</span>
+      <span class="line">Configure every available non-iOS device with one press.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Select all available devices (iOS excluded, exclusions applied), then one Configure Wi-Fi press. Compare the dashboard totals with the card counts and with LANforge. Spot-check the SSID and IP on the laptops through screen mirroring or VNC.</dd>
+      <dt>Pass check</dt><dd>All OSes meet the default pass check within the same window, the dashboard totals match the cards and LANforge, and the WebGUI and Port Manager match the device-side data.</dd>
+    </dl></div>
+  </details>
+
+  <div class="section-label">Device control</div>
+
+  <details class="step">
+    <summary>
+      <span class="num">12</span><span class="sid">CTL-01</span><span class="stitle">Screen mirroring, all OSes</span>
+      <span class="line">Confirm live video from every device, first in the normal view and then enlarged.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Step 1, one device at a time, without clicking Enlarge: open the device's live view, confirm the video follows screen changes, and take a screenshot as proof. Step 2, Android: click Enlarge (ws-scrcpy on :8000; on-device server on TCP 8886, checked with adb) and confirm the video again, with a screenshot. Laptops: Resource Manager &gt; select one laptop &gt; VNC, screenshot as proof.</dd>
+      <dt>Pass check</dt><dd>Live video for every device that follows screen changes, in the normal view. Android also passes the enlarged check. Screenshots are attached for each device.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">13</span><span class="sid">CTL-02</span><span class="stitle">Stop App, Android</span>
+      <span class="line">Stop the interop app on every Android phone and confirm it shows as Phantom.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Filter to Android, select all, wrench &gt; Stop App. Confirm over adb that <code>pidof com.candela.wecan</code> returns nothing and the Wi-Fi is unchanged. Then check Resource Manager: every Android should show as Phantom. Confirm the same by screen mirroring each phone.</dd>
+      <dt>Pass check</dt><dd>Every card shows App Stopped within about 60 s, every Android shows as Phantom in Resource Manager, and screen mirroring agrees.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step skip">
+    <summary>
+      <span class="num">14</span><span class="sid">CTL-03</span><span class="stitle">Stop App, iOS</span>
+      <span class="tag grey">iOS, only when in scope</span>
+      <span class="line">Stop the app on all iOS devices from the Interop tab and check Resource Manager.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>LANforge GUI, Interop tab: select all iOS devices, Batch Modify &gt; Stop App. Record each device's status in Resource Manager before the action, then again after it. There is no screen mirroring for iOS.</dd>
+      <dt>Pass check</dt><dd>Every iOS device shows as Phantom in Resource Manager after Stop App, within about 60 s. Before and after states are recorded for each device.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">15</span><span class="sid">CTL-04</span><span class="stitle">Start App, Android</span>
+      <span class="line">Start the interop app from Resource Manager and confirm every Android is up.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Unlock the phones first. Record each device's status in Resource Manager before. Select all Android in Resource Manager and Start App. Record the status again after. Screen mirror each Android to confirm the app is up.</dd>
+      <dt>Pass check</dt><dd>Every device shows up (Active) in Resource Manager within 120 s, and screen mirroring confirms each Android.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step skip">
+    <summary>
+      <span class="num">16</span><span class="sid">CTL-05</span><span class="stitle">Start App, iOS</span>
+      <span class="tag grey">iOS, only when in scope</span>
+      <span class="line">Start the app on all iOS devices from the Interop tab and check Resource Manager.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>LANforge GUI, Interop tab: select all iOS devices, Batch Modify &gt; Start App. Record each device's status in Resource Manager before the action, then again after it.</dd>
+      <dt>Pass check</dt><dd>Every iOS device shows as up in Resource Manager within 120 s. Before and after states are recorded for each device.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">17</span><span class="sid">CTL-07</span><span class="stitle">Disable Wi-Fi, all OSes</span>
+      <span class="line">Turn Wi-Fi off on every device and confirm it on the device itself.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Filter to Android, select all, Stop App. Then select all devices of every OS and Disable Wi-Fi. Android: <code>dumpsys wifi</code> over adb. Laptops: check the radio on the device itself (Windows <code>netsh wlan show interfaces</code>; Linux <code>nmcli radio wifi</code> or <code>iw dev</code>; Mac <code>networksetup -getairportpower en0</code>), over SSH where accepted, otherwise a VNC screenshot. Also record the LANforge port data (SSID and IP) as the supporting view.</dd>
+      <dt>Pass check</dt><dd>Every device leaves the SSID. Laptops: the radio is off or disconnected on the device, not only in LANforge. Cards go Offline or Down.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">18</span><span class="sid">CTL-08</span><span class="stitle">Enable Wi-Fi, all OSes</span>
+      <span class="line">Turn Wi-Fi back on and confirm it on the device itself.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Run after CTL-07. Select all and Enable Wi-Fi. Laptops: check the radio on the device with the same commands, confirming it is on and associated. Record the time to radio-on and the time to associated for each laptop.</dd>
+      <dt>Pass check</dt><dd>Every device rejoins the saved SSID with an IP and Active within 120 s. Laptops: radio on and associated on the device, with the same IP as before.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">19</span><span class="sid">CTL-09</span><span class="stitle">Forget all networks, Android</span>
+      <span class="line">Remove saved networks from the Android devices.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>List the saved networks over adb first. Select Android, wrench &gt; Forget All N/W. Confirm over adb that the networks are gone and the devices are disconnected.</dd>
+      <dt>Pass check</dt><dd>Saved networks are removed and the devices are disconnected.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">20</span><span class="sid">CTL-09b</span><span class="stitle">Re-apply configuration after Forget All</span>
+      <span class="line">Restore the Android devices to the test SSID.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Re-apply the CFG-01 method to the Android devices, with the same device-side check.</dd>
+      <dt>Pass check</dt><dd>Same as CFG-01.</dd>
+    </dl></div>
+  </details>
+
+  <div class="section-label">Performance</div>
+
+  <details class="step">
+    <summary>
+      <span class="num">21</span><span class="sid">PERF-01</span><span class="stitle">TCP download, all OSes</span>
+      <span class="line">10 Mbps per client for 3 min.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Select all devices. Load 10 Mbps per client. Duration 3 min.</dd>
+      <dt>Pass check</dt><dd>The test completes and a report is generated. No throughput threshold is defined yet.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">22</span><span class="sid">PERF-02</span><span class="stitle">Video streaming, Android</span>
+      <span class="line">Stream a DASH video on all Android devices for 3 min.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Select all Android devices. Duration 3 min. Stream <code>https://dash.akamaized.net/dash264/TestCasesUHD/2b/11/MultiRate.mpd</code>.</dd>
+      <dt>Pass check</dt><dd>The test completes and a report is generated.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">23</span><span class="sid">PERF-03</span><span class="stitle">Mixed traffic (HTTP, FTP, QoS, multicast, ping)</span>
+      <span class="tag grey">iOS excluded</span>
+      <span class="line">Parallel mixed traffic for 5 min.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Exclude iOS. Select all remaining devices. Select all the mixed-traffic tests. Parallel mode. Duration 5 min.</dd>
+      <dt>Pass check</dt><dd>The test completes and a report is generated.</dd>
+    </dl></div>
+  </details>
+
+  <details class="step">
+    <summary>
+      <span class="num">24</span><span class="sid">PERF-04</span><span class="stitle">YouTube streaming, 720p</span>
+      <span class="line">Play a 720p YouTube video on all devices for 3 min.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Select all devices. Duration 3 min, resolution 720p. URL <code>https://youtu.be/znnSGHMnCzo</code>.</dd>
+      <dt>Pass check</dt><dd>The test completes and a report is generated.</dd>
+    </dl></div>
+  </details>
+
+  <div class="section-label">Last</div>
+
+  <details class="step">
+    <summary>
+      <span class="num">25</span><span class="sid">CTL-06</span><span class="stitle">Reboot, all OSes</span>
+      <span class="tag grey">always last</span>
+      <span class="line">Reboot every device and watch it come back.</span>
+    </summary>
+    <div class="body"><dl>
+      <dt>How it runs</dt><dd>Select all devices, Reboot Devices, confirm any prompt. Ping-monitor every device. At 5 to 7 min, check each device that is not yet Active through screen mirroring or VNC before marking it failed. If a device is still rebooting, wait a further 3 min. Record the time taken for each device to come back.</dd>
+      <dt>Pass check</dt><dd>Every device is back on the SSID with an IP and Active within 5 to 7 min. A device still rebooting at 7 min gets a further 3 min (10 min in total) and passes if it recovers in that window. Time to recovery is recorded for each device. The Android app restarts on its own.</dd>
+    </dl></div>
+  </details>
+
+</section>
+
+</main>
+</body>
+</html>

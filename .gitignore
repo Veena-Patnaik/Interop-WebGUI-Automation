@@ -1,0 +1,26 @@
+# Credentials. Never committed; created per machine from the example file.
+config/secrets.yaml
+config/secrets.yml
+config/secrets.json
+
+# Run output. Every run writes a self-contained folder under artifacts/.
+artifacts/
+
+# Stray outputs if a run is pointed at the project root (--no-evidence)
+/results.json
+/results.csv
+/checkpoints.csv
+/junit.xml
+/report.html
+/*.log
+
+# Tracker copies written beside a tracker rather than into artifacts/
+*__run-*.xlsx
+~$*.xlsx
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+wheelhouse/

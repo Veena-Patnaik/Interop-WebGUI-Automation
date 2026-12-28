@@ -1,0 +1,12 @@
+# This repo is written on Windows and cloned onto Linux lab boxes. A shell
+# script checked out with CRLF fails there with a bare "bad interpreter"
+# error that names the wrong cause, so line endings are pinned, not guessed.
+* text=auto eol=lf
+*.sh  text eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+
+# Binary: never line-ending-converted, never diffed as text.
+*.xlsx binary
+*.png  binary
+*.pdf  binary

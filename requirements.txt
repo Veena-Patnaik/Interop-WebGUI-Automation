@@ -1,0 +1,10 @@
+# The core suite (config, REST client, inventory, upstream, preflight) runs on
+# the standard library alone. Everything below is optional and only unlocks
+# extra features.
+#
+# Offline install on a lab box with no PyPI access:
+#     pip download -r requirements.txt -d wheelhouse      # on a networked box
+#     pip install --no-index --find-links=wheelhouse -r requirements.txt
+PyYAML==6.0.2          # YAML lab profiles. Without it, use the .json variants.
+openpyxl==3.1.5        # writes results back into the release tracker .xlsx
+pytest==8.3.4          # test runner for the testcase layer
